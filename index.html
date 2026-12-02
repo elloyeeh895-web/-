@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Schale Idle - Blue Archive Fan Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+
+  :root {
+    --primary: #3a8fd8;
+    --primary-dark: #1e6aad;
+    --accent: #ff6b9d;
+    --bg1: #a8d8ff;
+    --bg2: #cce7ff;
+    --bg3: #e8f4ff;
+    --card: rgba(255, 255, 255, 0.92);
+    --text: #1a3a5c;
+    --text-light: #4a7a9b;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: linear-gradient(160deg, #7ec8f5 0%, #a8d8ff 30%, #cce7ff 60%, #e0f0ff 100%);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* 예쁜 배경 장식 */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: 
+      radial-gradient(circle at 20% 30%, rgba(255,255,255,0.4) 0%, transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(255,182,193,0.25) 0%, transparent 40%),
+      radial-gradient(circle at 50% 50%, rgba(173,216,230,0.3) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 12px;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    text-align: center;
+    padding: 16px 0 8px;
+  }
+
+  header h1 {
+    font-size: 1.9rem;
+    font-weight: 900;
+    color: #1e5a8a;
+    text-shadow: 0 2px 8px rgba(255,255,255,0.8);
+    letter-spacing: -1px;
+  }
+
+  header p {
+    font-size: 0.88rem;
+    color: var(--text-light);
+    margin-top: 2px;
+  }
+
+  /* 상단 정보바 */
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--card);
+    border-radius: 18px;
+    padding: 12px 16px;
+    margin: 10px 0 16px;
+    box-shadow: 0 6px 20px rgba(30,90,138,0.12);
+    backdrop-filter: blur(8px);
+  }
+
+  .stat-group {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .stat-label {
+    font-size: 0.72rem;
+    color: var(--text-light);
+  }
+
+  .stat-value {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #1e5a8a;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .small-btn {
+    background: #e8f4fc;
+    border: 1px solid #a8d0e8;
+    color: #2a6a9a;
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .small-btn:hover {
+    background: #d4ebf8;
+    transform: translateY(-1px);
+  }
+
+  .small-btn.danger {
+    background: #ffe8e8;
+    border-color: #f0a0a0;
+    color: #c04040;
+  }
+
+  /* 메인 레이아웃 */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 860px) {
+    .main-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* 클릭 영역 */
+  .click-panel {
+    background: var(--card);
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: 0 8px 24px rgba(30,90,138,0.12);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .click-btn {
+    width: 170px;
+    height: 170px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(145deg, #4aa8e8, #2b7fd0);
+    color: white;
+    font-size: 1.25rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 12px 28px rgba(43,127,208,0.45), inset 0 -4px 10px rgba(0,0,0,0.1);
+    transition: transform 0.08s, box-shadow 0.08s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .click-btn:active {
+    transform: scale(0.93);
+    box-shadow: 0 6px 14px rgba(43,127,208,0.35);
+  }
+
+  .click-btn::after {
+    content: '';
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .click-btn:active::after {
+    opacity: 1;
+  }
+
+  .click-btn small {
+    font-size: 0.82rem;
+    font-weight: 500;
+    opacity: 0.9;
+  }
+
+  .arona-box {
+    width: 100%;
+    background: linear-gradient(135deg, #f0f7ff, #e8f4fc);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 0.9rem;
+    color: #2a5a7a;
+    text-align: center;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #c8e0f0;
+  }
+
+  /* 탭 */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    flex: 1;
+    min-width: 80px;
+    padding: 10px 8px;
+    border: none;
+    border-radius: 12px;
+    background: #e0eef8;
+    color: #3a6a8a;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .tab-btn.active {
+    background: var(--primary);
+    color: white;
+    box-shadow: 0 4px 12px rgba(58,143,216,0.3);
+  }
+
+  /* 패널 공통 */
+  .panel {
+    background: var(--card);
+    border-radius: 22px;
+    padding: 16px;
+    box-shadow: 0 8px 24px rgba(30,90,138,0.12);
+    max-height: 640px;
+    overflow-y: auto;
+  }
+
+  .panel h2 {
+    font-size: 1.1rem;
+    color: #1e5a8a;
+    margin-bottom: 12px;
+  }
+
+  /* 학생 아이템 */
+  .gen-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px;
+    border-radius: 14px;
+    background: #f5faff;
+    margin-bottom: 8px;
+    border: 1px solid #e0eef8;
+    transition: background 0.15s;
+  }
+
+  .gen-item:hover {
+    background: #eef6fc;
+  }
+
+  .gen-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #a8d4f0, #6bb3e0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+  }
+
+  .gen-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .gen-name {
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+
+  .gen-desc {
+    font-size: 0.76rem;
+    color: var(--text-light);
+  }
+
+  .gen-stats {
+    font-size: 0.74rem;
+    color: #3a7a9a;
+    margin-top: 2px;
+  }
+
+  .buy-btn {
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+    min-width: 72px;
+  }
+
+  .buy-btn:hover:not(:disabled) {
+    background: var(--primary-dark);
+    transform: translateY(-1px);
+  }
+
+  .buy-btn:disabled {
+    background: #b0cce0;
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+
+  /* 가챠 영역 */
+  .gacha-area {
+    text-align: center;
+    padding: 10px 0;
+  }
+
+  .gacha-btn {
+    background: linear-gradient(135deg, #ff6b9d, #ff8e53);
+    color: white;
+    border: none;
+    border-radius: 16px;
+    padding: 16px 28px;
+    font-size: 1.1rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(255,107,157,0.35);
+    transition: all 0.15s;
+    margin: 8px 0;
+  }
+
+  .gacha-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px rgba(255,107,157,0.45);
+  }
+
+  .gacha-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .gacha-result {
+    margin-top: 14px;
+    padding: 14px;
+    background: #fff5f8;
+    border-radius: 14px;
+    border: 1px solid #ffd0e0;
+    min-height: 60px;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 환생 영역 */
+  .prestige-info {
+    background: #f0f7ff;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .prestige-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #7b68ee, #9b59b6);
+    color: white;
+    border: none;
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(123,104,238,0.35);
+    transition: all 0.15s;
+  }
+
+  .prestige-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+
+  .prestige-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* 업그레이드 영역 */
+  .upgrade-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    background: #f5faff;
+    border-radius: 12px;
+    margin-bottom: 8px;
+    border: 1px solid #e0eef8;
+  }
+
+  .upgrade-info {
+    flex: 1;
+  }
+
+  .upgrade-name {
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+
+  .upgrade-desc {
+    font-size: 0.78rem;
+    color: var(--text-light);
+  }
+
+  /* 알림 토스트 */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #1e5a8a;
+    color: white;
+    padding: 12px 22px;
+    border-radius: 30px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    opacity: 0;
+    transition: all 0.3s ease;
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+  }
+
+  .footer {
+    text-align: center;
+    margin-top: 18px;
+    font-size: 0.78rem;
+    color: #6a9abb;
+    padding-bottom: 20px;
+  }
+
+  /* 스크롤바 */
+  .panel::-webkit-scrollbar {
+    width: 6px;
+  }
+  .panel::-webkit-scrollbar-thumb {
+    background: #a8cce0;
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Schale Idle</h1>
+      <p>블루아카이브 팬 미니게임 · 샬레 운영 시뮬레이션</p>
+    </header>
+
+    <div class="top-bar">
+      <div class="stat-group">
+        <div class="stat">
+          <span class="stat-label">크레딧</span>
+          <span class="stat-value" id="credits">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">초당 수입</span>
+          <span class="stat-value" id="cps">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">클릭력</span>
+          <span class="stat-value" id="clickPower">1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">환생 보너스</span>
+          <span class="stat-value" id="prestigeBonus">×1.00</span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="small-btn" id="saveBtn">저장</button>
+        <button class="small-btn danger" id="resetBtn">초기화</button>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- 왼쪽: 클릭 -->
+      <div class="click-panel">
+        <button class="click-btn" id="clickBtn">
+          업무 처리
+          <small>+<span id="clickValue">1</span></small>
+        </button>
+        <div class="arona-box" id="aronaMsg">
+          아로나: 선생님, 오늘도 화이팅이에요!
+        </div>
+      </div>
+
+      <!-- 오른쪽: 탭 콘텐츠 -->
+      <div class="panel">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="students">학생</button>
+          <button class="tab-btn" data-tab="upgrades">업그레이드</button>
+          <button class="tab-btn" data-tab="gacha">가챠</button>
+          <button class="tab-btn" data-tab="prestige">환생</button>
+        </div>
+
+        <!-- 학생 탭 -->
+        <div id="tab-students">
+          <h2>학생 배치</h2>
+          <div id="genList"></div>
+        </div>
+
+        <!-- 업그레이드 탭 -->
+        <div id="tab-upgrades" style="display:none;">
+          <h2>업그레이드</h2>
+          <div id="upgradeList"></div>
+        </div>
+
+        <!-- 가챠 탭 -->
+        <div id="tab-gacha" style="display:none;">
+          <h2>가챠</h2>
+          <div class="gacha-area">
+            <p style="margin-bottom:8px; color:var(--text-light); font-size:0.9rem;">
+              10,000 크레딧으로 랜덤 보상을 뽑습니다
+            </p>
+            <button class="gacha-btn" id="gachaBtn">가챠 돌리기!</button>
+            <div class="gacha-result" id="gachaResult">
+              결과가 여기에 표시됩니다
+            </div>
+          </div>
+        </div>
+
+        <!-- 환생 탭 -->
+        <div id="tab-prestige" style="display:none;">
+          <h2>환생 (프레스티지)</h2>
+          <div class="prestige-info">
+            <p>현재 환생 횟수: <strong id="prestigeCount">0</strong>회</p>
+            <p>다음 환생 시 얻는 보너스: <strong id="nextPrestige">×1.00</strong></p>
+            <p style="margin-top:8px; font-size:0.85rem;">
+              환생하면 크레딧과 학생 레벨이 초기화되지만,<br>
+              영구적으로 모든 수입이 증가합니다.<br>
+              (최소 1,000,000 크레딧 필요)
+            </p>
+          </div>
+          <button class="prestige-btn" id="prestigeBtn" disabled>환생하기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Blue Archive Fan Mini Game · 순수 HTML 한 파일 · 자동 저장됨
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  // ===================== 데이터 =====================
+  const generators = [
+    { id: 0,  name: "아로나",     emoji: "⬭", baseCost: 15,     baseCps: 0.1,   desc: "기본 os" },
+    { id: 1,  name: "시로코",     emoji: "🐺", baseCost: 100,    baseCps: 1,     desc: "아비도스" },
+    { id: 2,  name: "호시노",     emoji: "💤", baseCost: 500,    baseCps: 4,     desc: "아비도스" },
+    { id: 3,  name: "노노미",     emoji: "💳", baseCost: 2000,   baseCps: 12,    desc: "아비도스" },
+    { id: 4,  name: "세리카",     emoji: "💢", baseCost: 7000,   baseCps: 40,    desc: "아비도스" },
+    { id: 5,  name: "아야네",     emoji: "👓", baseCost: 25000,  baseCps: 120,   desc: "아비도스" },
+    { id: 6,  name: "히나",       emoji: "🟥", baseCost: 100000, baseCps: 500,   desc: "게헨나" },
+    { id: 7,  name: "이오리",     emoji: "⚪️", baseCost: 250000, baseCps: 1100,  desc: "게헨나" },
+    { id: 8,  name: "치나츠",     emoji: "💉", baseCost: 500000, baseCps: 2200,  desc: "게헨나" },
+    { id: 9,  name: "유우카",     emoji: "📊", baseCost: 1200000,baseCps: 5000,  desc: "밀레니엄" },
+    { id:10,  name: "노아",       emoji: "📝", baseCost: 3000000,baseCps: 12000, desc: "밀레니엄" },
+    { id:11,  name: "미카",       emoji: "🪽", baseCost: 8000000,baseCps: 30000, desc: "티파티" },
+    { id:12,  name: "나기사",     emoji: "🍵", baseCost: 20000000,baseCps: 70000,desc: "티파티" },
+    { id:13,  name: "세이아",     emoji: "🏵", baseCost: 50000000,baseCps: 160000,desc: "티파티" },
+    { id:14,  name: "아리스",     emoji: "🎮", baseCost: 150000000,baseCps: 400000,desc: "게임개발부" },
+    { id:15,  name: "모모이",     emoji: "🎮", baseCost: 400000000,baseCps: 900000,desc: "게임개발부" },
+  ];
+
+  // 업그레이드 정의
+  const upgrades = [
+    { id: "click1", name: "클릭 강화 I",   desc: "클릭력 +5",          cost: 500,     effect: () => state.clickPower += 5,     bought: false },
+    { id: "click2", name: "클릭 강화 II",  desc: "클릭력 +25",         cost: 5000,    effect: () => state.clickPower += 25,    bought: false },
+    { id: "click3", name: "클릭 강화 III", desc: "클릭력 +100",        cost: 50000,   effect: () => state.clickPower += 100,   bought: false },
+    { id: "click4", name: "클릭 강화 IV",  desc: "클릭력 +500",        cost: 500000,  effect: () => state.clickPower += 500,   bought: false },
+    { id: "global1",name: "전체 효율 I",   desc: "모든 수입 ×1.5",     cost: 10000,   effect: () => state.globalMult *= 1.5,   bought: false },
+    { id: "global2",name: "전체 효율 II",  desc: "모든 수입 ×2",       cost: 200000,  effect: () => state.globalMult *= 2,     bought: false },
+    { id: "global3",name: "전체 효율 III", desc: "모든 수입 ×3",       cost: 5000000, effect: () => state.globalMult *= 3,     bought: false },
+    { id: "arona",  name: "아로나 부스터", desc: "아로나 생산 ×10",    cost: 3000,    effect: () => state.ownedMult[0] *= 10,  bought: false },
+  ];
+
+  // 가챠 보상 테이블
+  const gachaPool = [
+    { name: "소량의 크레딧",        weight: 40,  apply: () => { state.credits += 5000; return "+5,000 크레딧"; } },
+    { name: "중량의 크레딧",        weight: 25,  apply: () => { state.credits += 30000; return "+30,000 크레딧"; } },
+    { name: "대량의 크레딧",        weight: 10,  apply: () => { state.credits += 150000; return "+150,000 크레딧"; } },
+    { name: "클릭력 소폭 상승",     weight: 12,  apply: () => { state.clickPower += 10; return "클릭력 +10"; } },
+    { name: "클릭력 중폭 상승",     weight: 6,   apply: () => { state.clickPower += 50; return "클릭력 +50"; } },
+    { name: "랜덤 학생 1레벨",      weight: 5,   apply: () => { const i = Math.floor(Math.random()*generators.length); state.owned[i]++; return `${generators[i].name} +1`; } },
+    { name: "전체 효율 소폭 상승",  weight: 2,   apply: () => { state.globalMult *= 1.1; return "전체 수입 ×1.1"; } },
+  ];
+
+  // ===================== 상태 =====================
+  let state = {
+    credits: 0,
+    clickPower: 1,
+    globalMult: 1,
+    owned: generators.map(() => 0),
+    ownedMult: generators.map(() => 1),
+    prestigeCount: 0,
+    prestigeMult: 1,
+    totalClicks: 0,
+    upgradesBought: {}
+  };
+
+  const aronaMessages = [
+    "선생님, 오늘도 화이팅이에요!",
+    "업무가 쌓이고 있어요... 화이팅!",
+    "학생들이 선생님을 기다리고 있어요!",
+    "청휘석이 모이면 가챠도 돌릴 수 있을 텐데...",
+    "샬레 운영은 선생님 없이는 안 돼요!",
+    "잠깐 쉬어도 괜찮아요. 아로나가 지켜볼게요!",
+    "다음 학생을 배치해볼까요?",
+    "선생님의 지도 덕분에 다들 성장하고 있어요!",
+    "환생하면 더 강해질 수 있어요!",
+    "가챠 운은 선생님 마음이에요!"
+  ];
+
+  // ===================== 유틸 =====================
+  function formatNum(n) {
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + "T";
+    if (n >= 1e9)  return (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6)  return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e3)  return (n / 1e3).toFixed(1) + "K";
+    return Math.floor(n).toLocaleString();
+  }
+
+  function getCost(id) {
+    const g = generators[id];
+    const owned = state.owned[id];
+    return Math.floor(g.baseCost * Math.pow(1.15, owned));
+  }
+
+  function getCps(id) {
+    return generators[id].baseCps * state.owned[id] * state.ownedMult[id] * state.globalMult * state.prestigeMult;
+  }
+
+  function totalCps() {
+    return generators.reduce((sum, _, i) => sum + getCps(i), 0);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  // ===================== 렌더 =====================
+  function render() {
+    document.getElementById("credits").textContent = formatNum(state.credits);
+    document.getElementById("cps").textContent = formatNum(totalCps());
+    document.getElementById("clickPower").textContent = formatNum(state.clickPower);
+    document.getElementById("clickValue").textContent = formatNum(state.clickPower);
+    document.getElementById("prestigeBonus").textContent = "×" + state.prestigeMult.toFixed(2);
+    document.getElementById("prestigeCount").textContent = state.prestigeCount;
+
+    // 학생 리스트
+    const list = document.getElementById("genList");
+    list.innerHTML = "";
+    generators.forEach((g, i) => {
+      const cost = getCost(i);
+      const canBuy = state.credits >= cost;
+      const owned = state.owned[i];
+      const cps = getCps(i);
+
+      const div = document.createElement("div");
+      div.className = "gen-item";
+      div.innerHTML = `
+        <div class="gen-icon">${g.emoji}</div>
+        <div class="gen-info">
+          <div class="gen-name">${g.name} <small style="color:#6a9abb">x${owned}</small></div>
+          <div class="gen-desc">${g.desc}</div>
+          <div class="gen-stats">초당 +${formatNum(cps)}</div>
+        </div>
+        <button class="buy-btn" data-id="${i}" ${canBuy ? "" : "disabled"}>
+          ${formatNum(cost)}
+        </button>
+      `;
+      list.appendChild(div);
+    });
+
+    // 구매 버튼 이벤트 (이벤트 위임)
+    list.querySelectorAll(".buy-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = parseInt(btn.dataset.id);
+        buy(id);
+      });
+    });
+
+    // 업그레이드 리스트
+    const upList = document.getElementById("upgradeList");
+    upList.innerHTML = "";
+    upgrades.forEach(up => {
+      const bought = state.upgradesBought[up.id];
+      const canBuy = !bought && state.credits >= up.cost;
+
+      const div = document.createElement("div");
+      div.className = "upgrade-item";
+      div.innerHTML = `
+        <div class="upgrade-info">
+          <div class="upgrade-name">${up.name} ${bought ? "✅" : ""}</div>
+          <div class="upgrade-desc">${up.desc} · ${formatNum(up.cost)}</div>
+        </div>
+        <button class="buy-btn" data-upid="${up.id}" ${canBuy ? "" : "disabled"}>
+          ${bought ? "완료" : "구매"}
+        </button>
+      `;
+      upList.appendChild(div);
+    });
+
+    upList.querySelectorAll(".buy-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.upid;
+        buyUpgrade(id);
+      });
+    });
+
+    // 환생 버튼
+    const canPrestige = state.credits >= 1000000;
+    const prestigeBtn = document.getElementById("prestigeBtn");
+    prestigeBtn.disabled = !canPrestige;
+    const nextMult = 1 + (state.prestigeCount + 1) * 0.25;
+    document.getElementById("nextPrestige").textContent = "×" + nextMult.toFixed(2);
+
+    // 가챠 버튼
+    document.getElementById("gachaBtn").disabled = state.credits < 10000;
+  }
+
+  // ===================== 액션 =====================
+  function doClick() {
+    const gain = state.clickPower * state.globalMult * state.prestigeMult;
+    state.credits += gain;
+    state.totalClicks++;
+
+    if (state.totalClicks % 12 === 0) {
+      document.getElementById("aronaMsg").textContent =
+        "아로나: " + aronaMessages[Math.floor(Math.random() * aronaMessages.length)];
+    }
+    render();
+  }
+
+  function buy(id) {
+    const cost = getCost(id);
+    if (state.credits >= cost) {
+      state.credits -= cost;
+      state.owned[id]++;
+      render();
+    }
+  }
+
+  function buyUpgrade(id) {
+    const up = upgrades.find(u => u.id === id);
+    if (!up || state.upgradesBought[id]) return;
+    if (state.credits >= up.cost) {
+      state.credits -= up.cost;
+      up.effect();
+      state.upgradesBought[id] = true;
+      showToast(up.name + " 구매 완료!");
+      render();
+    }
+  }
+
+  function doGacha() {
+    if (state.credits < 10000) return;
+    state.credits -= 10000;
+
+    // 가중치 랜덤
+    const totalWeight = gachaPool.reduce((s, p) => s + p.weight, 0);
+    let r = Math.random() * totalWeight;
+    let selected = gachaPool[0];
+    for (const p of gachaPool) {
+      r -= p.weight;
+      if (r <= 0) {
+        selected = p;
+        break;
+      }
+    }
+
+    const resultText = selected.apply();
+    document.getElementById("gachaResult").innerHTML = `
+      <strong>${selected.name}</strong><br>
+      <span style="color:#c04070;">${resultText}</span>
+    `;
+    showToast("가챠 결과: " + selected.name);
+    render();
+  }
+
+  function doPrestige() {
+    if (state.credits < 1000000) return;
+    if (!confirm("정말 환생하시겠습니까?\n크레딧과 학생 레벨이 초기화되고 영구 보너스를 얻습니다.")) return;
+
+    state.prestigeCount++;
+    state.prestigeMult = 1 + state.prestigeCount * 0.25;
+    state.credits = 0;
+    state.clickPower = 1;
+    state.globalMult = 1;
+    state.owned = generators.map(() => 0);
+    state.ownedMult = generators.map(() => 1);
+    state.upgradesBought = {};
+    // upgrades의 bought 상태도 초기화
+    upgrades.forEach(u => u.bought = false);
+
+    document.getElementById("aronaMsg").textContent = "아로나: 환생 완료! 더 강해진 선생님을 응원해요!";
+    showToast("환생 성공! 보너스 ×" + state.prestigeMult.toFixed(2));
+    render();
+    saveGame();
+  }
+
+  // ===================== 저장 / 로드 =====================
+  function saveGame() {
+    const saveData = {
+      credits: state.credits,
+      clickPower: state.clickPower,
+      globalMult: state.globalMult,
+      owned: state.owned,
+      ownedMult: state.ownedMult,
+      prestigeCount: state.prestigeCount,
+      prestigeMult: state.prestigeMult,
+      totalClicks: state.totalClicks,
+      upgradesBought: state.upgradesBought
+    };
+    localStorage.setItem("schaleIdle_v2", JSON.stringify(saveData));
+  }
+
+  function loadGame() {
+    const saved = localStorage.getItem("schaleIdle_v2");
+    if (saved) {
+      try {
+        const data = JSON.parse(saved);
+        Object.assign(state, data);
+        // ownedMult 길이가 다를 수 있으므로 보정
+        while (state.owned.length < generators.length) state.owned.push(0);
+        while (state.ownedMult.length < generators.length) state.ownedMult.push(1);
+      } catch (e) {
+        console.error("로드 실패", e);
+      }
+    }
+  }
+
+  function resetGame() {
+    if (!confirm("정말 모든 데이터를 초기화할까요?")) return;
+    localStorage.removeItem("schaleIdle_v2");
+    state = {
+      credits: 0,
+      clickPower: 1,
+      globalMult: 1,
+      owned: generators.map(() => 0),
+      ownedMult: generators.map(() => 1),
+      prestigeCount: 0,
+      prestigeMult: 1,
+      totalClicks: 0,
+      upgradesBought: {}
+    };
+    upgrades.forEach(u => u.bought = false);
+    document.getElementById("aronaMsg").textContent = "아로나: 처음부터 다시 시작해요!";
+    showToast("데이터가 초기화되었습니다");
+    render();
+  }
+
+  // ===================== 탭 전환 =====================
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+
+      const tab = btn.dataset.tab;
+      document.getElementById("tab-students").style.display = tab === "students" ? "block" : "none";
+      document.getElementById("tab-upgrades").style.display = tab === "upgrades" ? "block" : "none";
+      document.getElementById("tab-gacha").style.display = tab === "gacha" ? "block" : "none";
+      document.getElementById("tab-prestige").style.display = tab === "prestige" ? "block" : "none";
+    });
+  });
+
+  // ===================== 이벤트 바인딩 =====================
+  document.getElementById("clickBtn").addEventListener("click", doClick);
+  document.getElementById("gachaBtn").addEventListener("click", doGacha);
+  document.getElementById("prestigeBtn").addEventListener("click", doPrestige);
+  document.getElementById("saveBtn").addEventListener("click", () => {
+    saveGame();
+    showToast("저장 완료!");
+    document.getElementById("aronaMsg").textContent = "아로나: 저장했어요!";
+  });
+  document.getElementById("resetBtn").addEventListener("click", resetGame);
+
+  // ===================== 게임 루프 =====================
+  setInterval(() => {
+    const cps = totalCps();
+    if (cps > 0) {
+      state.credits += cps / 10; // 0.1초 단위
+      // 매 초마다 렌더하면 너무 자주 호출되므로 가볍게
+      document.getElementById("credits").textContent = formatNum(state.credits);
+      document.getElementById("cps").textContent = formatNum(cps);
+    }
+  }, 100);
+
+  // 자동 저장 (20초)
+  setInterval(saveGame, 20000);
+
+  // 시작
+  loadGame();
+  render();
+</script>
+</body>
+</html>
