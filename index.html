@@ -134,7 +134,8 @@
   input[type=range] {
     width: 130px; accent-color: var(--accent);
   }
-  .speed-val { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }\n  .speed-controls { display:flex; flex-direction:column; gap:10px; width:100%; }
+  .speed-val { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+  .speed-controls { display:flex; flex-direction:column; gap:10px; width:100%; }
   .speed-controls input[type=range] { width:100%; }
   .speed-number-wrap { display:flex; align-items:center; justify-content:flex-end; gap:7px; }
   #speed-input {
@@ -521,7 +522,7 @@
   ];
 
   const JUDGE_Y_RATIO = 0.78;
-  const HIT_WINDOW = { perfect: 0.048, great: 0.095, good: 0.145 };
+  const HIT_WINDOW = { perfect: 0.055, great: 0.110, good: 0.165 };
 
   let keyBinds = ['KeyD', 'KeyF', 'KeyJ', 'KeyK'];
   let keyLabels = ['D', 'F', 'J', 'K'];
@@ -1146,7 +1147,10 @@
       lanes[n.lane].appendChild(el);
       n.el = el;
       n.approachTime = approachTime; // fixed for consistent speed
-      if (n.endTime) n.longHeight = Math.max(42, ((n.endTime - n.time) / approachTime) * (playfield.clientHeight * JUDGE_Y_RATIO));
+      if (n.endTime) {
+        n.longDuration = n.endTime - n.time;
+        n.longHeight = Math.max(42, (n.longDuration / approachTime) * (playfield.clientHeight * JUDGE_Y_RATIO));
+      }
       activeNotes.push(n);
     }
   }
@@ -1157,11 +1161,12 @@
     for (const n of activeNotes) {
       if ((n.hit && !n.holding) || !n.el) continue;
       if (n.holding) {
-        const remainingTail = n.endTime - now;
-        const tailProgress = Math.max(0, Math.min(1.15, 1 - remainingTail / (n.approachTime || 1.2)));
-        const tailY = tailProgress * judgeY;
-        n.el.style.height = n.longHeight + 'px';
-        n.el.style.top = (tailY - n.longHeight) + 'px';
+        // 헤드를 판정선에 고정하고, 남은 시간 비율만큼 높이를 줄여서 자연스럽게 줄어들게 함
+        const remain = Math.max(0, n.endTime - now);
+        const ratio = n.longDuration > 0 ? remain / n.longDuration : 0;
+        const h = Math.max(8, n.longHeight * ratio);
+        n.el.style.height = h + 'px';
+        n.el.style.top = (judgeY - h) + 'px';
         continue;
       }
       const remaining = n.time - now;
@@ -1171,8 +1176,12 @@
       if (progress < 0) progress = 0;
       if (progress > 1.15) progress = 1.15; // allow slight overshoot for miss visuals
       const y = progress * judgeY;
-      if (n.endTime) { n.el.style.height = n.longHeight + 'px'; n.el.style.top = (y - n.longHeight) + 'px'; }
-      else n.el.style.top = (y - 10) + 'px';
+      if (n.endTime) {
+        n.el.style.height = n.longHeight + 'px';
+        n.el.style.top = (y - n.longHeight) + 'px';
+      } else {
+        n.el.style.top = (y - 10) + 'px';
+      }
     }
   }
 
@@ -1195,8 +1204,20 @@
     if (!selectedSong.secretRetry) lastNormalSong = selectedSong;
     notes = selectedSong.chartFn();
     // 일정 간격으로 롱노트를 배치합니다. Crazy에서는 더 자주 등장합니다.
+    // 같은 레인에서 다른 노트와 겹치지 않도록 안전하게 배치
     const longEvery = difficulty === 'crazy' ? 9 : 13;
-    notes.forEach((n, i) => { if (i % longEvery === Math.floor(longEvery/2)) n.endTime = +(n.time + (difficulty === 'crazy' ? 0.95 : 0.72)).toFixed(3); });
+    const longDur = difficulty === 'crazy' ? 0.95 : 0.72;
+    for (let i = 0; i < notes.length; i++) {
+      if (i % longEvery !== Math.floor(longEvery / 2)) continue;
+      const n = notes[i];
+      const endT = +(n.time + longDur).toFixed(3);
+      // 같은 레인에 endT 이전의 다른 노트가 있으면 롱노트 생성 스킵
+      let conflict = false;
+      for (let j = i + 1; j < notes.length && notes[j].time < endT + 0.05; j++) {
+        if (notes[j].lane === n.lane) { conflict = true; break; }
+      }
+      if (!conflict) n.endTime = endT;
+    }
     activeNotes = [];
     heldLanes.clear();
     resetStats();
@@ -1218,6 +1239,20 @@
     audio.src = selectedSong.file;
     audio.currentTime = 0;
     isPlaying = true;
+
+    // 모바일 시스템 미디어 UI에 곡 정보 표시 + 일시정지 연동
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: selectedSong.title,
+          artist: selectedSong.artist || 'Blue Archive Fan Rhythm',
+          album: 'Blue Archive Rhythm'
+        });
+        navigator.mediaSession.setActionHandler('play', () => { if (isPaused) resumeGame(); });
+        navigator.mediaSession.setActionHandler('pause', () => { if (isPlaying && !isPaused) pauseGame(); });
+        navigator.mediaSession.setActionHandler('stop', () => showTitle());
+      } catch (e) {}
+    }
 
     audio.play().then(() => {
       animId = requestAnimationFrame(gameLoop);
