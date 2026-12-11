@@ -169,6 +169,7 @@
   .diff-btn[data-diff="easy"].selected { border-color: #7aff9a; color: #7aff9a; box-shadow: 0 0 12px rgba(122,255,154,0.25); }
   .diff-btn[data-diff="normal"].selected { border-color: var(--accent); }
   .diff-btn[data-diff="hard"].selected { border-color: #ff6b8a; color: #ff6b8a; box-shadow: 0 0 12px rgba(255,107,138,0.25); }
+  .diff-btn[data-diff="crazy"].selected { border-color:#d78bff; color:#e5b5ff; box-shadow:0 0 14px rgba(215,139,255,.4); }
   .diff-label {
     font-size: 0.75rem; opacity: 0.65; margin-bottom: 0.4rem;
     letter-spacing: 0.06em;
@@ -210,6 +211,7 @@
     transition: opacity 0.1s;
   }
   #judgment.show { opacity: 1; }
+  #judgment .timing-detail { display:block; margin-top:3px; font-size:.68rem; letter-spacing:0; font-weight:600; text-shadow:none; }
 
   #playfield {
     flex: 1; position: relative;
@@ -242,6 +244,9 @@
     z-index: 10; will-change: top;
   }
 
+  .note.long-note { height:var(--long-height,100px); border-radius:8px 8px 5px 5px; background:linear-gradient(180deg,rgba(190,235,255,.18),#69c8ff 88%); border:2px solid #b9edff; box-shadow:0 0 13px rgba(94,184,255,.8), inset 0 0 8px rgba(255,255,255,.5); opacity:.92; }
+  .note.long-note::before { content:"HOLD"; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:10px; font-weight:800; color:#fff; text-shadow:0 0 5px #1675b8; }
+  .note.long-note.holding { filter:brightness(1.5); }
   #controls {
     height: 88px; display: flex;
     max-width: 480px; margin: 0 auto; width: 100%;
@@ -259,8 +264,10 @@
   }
   .key:last-child { border-right: none; }
   .key.active {
-    background: rgba(94,184,255,0.35); color: #fff;
+    background: linear-gradient(180deg,rgba(94,184,255,0.08),rgba(94,184,255,0.55));
+    color:#fff; box-shadow:inset 0 0 22px rgba(94,184,255,.55),0 0 18px rgba(94,184,255,.45);
   }
+  .key.active::after { background:#d8f5ff; box-shadow:0 0 8px #75d8ff,0 0 16px #5eb8ff; width:54%; height:4px; }
   .key::after {
     content: ''; position: absolute; bottom: 8px;
     width: 26px; height: 3px; border-radius: 2px;
@@ -344,6 +351,7 @@
         <button class="diff-btn selected" data-diff="easy">EASY</button>
         <button class="diff-btn" data-diff="normal">NORMAL</button>
         <button class="diff-btn" data-diff="hard">HARD</button>
+        <button class="diff-btn" data-diff="crazy">CRAZY<br><small>PERCENT</small></button>
       </div>
       <button class="btn" id="btn-play" disabled>PLAY</button>
       <button class="btn btn-secondary" id="btn-settings">설정</button>
@@ -518,7 +526,8 @@
   let keyBinds = ['KeyD', 'KeyF', 'KeyJ', 'KeyK'];
   let keyLabels = ['D', 'F', 'J', 'K'];
   let noteSpeed = 480;
-  let difficulty = 'easy'; // easy | normal | hard
+  let difficulty = 'easy'; // easy | normal | hard | crazy
+  const heldLanes = new Set();
   let unlockedSongs = {}; // id -> true
   let lastNormalSong = null;
 
@@ -911,7 +920,7 @@
       return result;
     }
 
-    // hard: add extra notes (doubles / offsets) deterministically
+    // HARD 패턴을 기반으로 CRAZY는 추가 패턴을 더해 체감 밀도를 크게 높입니다.
     const extras = [];
     for (let i = 0; i < chart.length; i++) {
       const n = chart[i];
@@ -931,7 +940,20 @@
         extras.push({ time: +(n.time + 0.08).toFixed(3), lane: (n.lane + 3) % 4 });
       }
     }
-    return cleanChart(chart.concat(extras));
+    const hardChart = cleanChart(chart.concat(extras));
+    if (diff === 'crazy') {
+      const insane = [];
+      hardChart.forEach((n, i) => {
+        // 네 레인에 걸쳐 교차·동시 입력을 추가해 HARD보다 약 5배 높은 밀도를 목표로 합니다.
+        for (let k = 1; k <= 4; k++) {
+          const lane = (n.lane + k) % 4;
+          insane.push({ time:+(n.time + k * 0.055).toFixed(3), lane });
+        }
+        if (i % 2 === 0) insane.push({ time:+(n.time + 0.025).toFixed(3), lane:(n.lane+2)%4 });
+      });
+      return cleanChart(hardChart.concat(insane));
+    }
+    return hardChart;
   }
 
   function renderSongList() {
@@ -992,6 +1014,8 @@
     const lane = keyBinds.indexOf(e.code);
     if (lane >= 0 && !e.repeat) {
       e.preventDefault();
+      heldLanes.add(lane);
+      keys[lane]?.classList.add('active');
       onInput(lane);
     }
   });
@@ -1037,7 +1061,7 @@
         speedSlider.value = noteSpeed;
         speedInput.value = noteSpeed;
       }
-      if (s.difficulty && ['easy','normal','hard'].includes(s.difficulty)) {
+      if (s.difficulty && ['easy','normal','hard','crazy'].includes(s.difficulty)) {
         difficulty = s.difficulty;
       }
       if (s.unlockedSongs && typeof s.unlockedSongs === 'object') {
@@ -1055,8 +1079,9 @@
     comboEl.textContent = '0';
   }
 
-  function showJudgment(type) {
-    judgmentEl.textContent = type.toUpperCase();
+  function showJudgment(type, timing = null) {
+    const detail = timing === null ? '' : `<span class="timing-detail">${timing > 0 ? '빠름' : timing < 0 ? '느림' : '정확'} · ${Math.abs(timing*1000).toFixed(0)}ms</span>`;
+    judgmentEl.innerHTML = type.toUpperCase() + detail;
     judgmentEl.style.color = { perfect:'var(--perfect)', great:'var(--great)', good:'var(--good)', miss:'var(--miss)' }[type];
     judgmentEl.classList.add('show');
     clearTimeout(judgmentEl._t);
@@ -1078,9 +1103,15 @@
       type = 'miss'; stats.miss++; combo = 0;
     }
     if (type !== 'miss') { combo++; maxCombo = Math.max(maxCombo, combo); }
-    showJudgment(type);
+    showJudgment(type, timing);
     scoreEl.textContent = score.toLocaleString();
     comboEl.textContent = combo;
+    if (note.endTime && type !== 'miss') {
+      note.holding = true;
+      note.hit = true;
+      note.el?.classList.add('holding');
+      return;
+    }
     if (note.el) {
       note.el.style.transition = 'opacity 0.1s, transform 0.1s';
       note.el.style.opacity = '0';
@@ -1092,12 +1123,14 @@
   function processMisses(now) {
     for (let i = activeNotes.length-1; i >= 0; i--) {
       const n = activeNotes[i];
+      if (n.holding && now >= n.endTime) {
+        n.holding = false; score += 500; scoreEl.textContent = score.toLocaleString();
+        n.el?.remove(); activeNotes.splice(i,1); continue;
+      }
       if (!n.hit && now - n.time > HIT_WINDOW.good + 0.04) {
         n.hit = true; stats.miss++; combo = 0;
-        comboEl.textContent = '0';
-        showJudgment('miss');
-        n.el?.remove();
-        activeNotes.splice(i, 1);
+        comboEl.textContent = '0'; showJudgment('miss');
+        n.el?.remove(); activeNotes.splice(i, 1);
       }
     }
   }
@@ -1109,10 +1142,11 @@
     while (notes.length && notes[0].time - now < approachTime + 0.05) {
       const n = notes.shift();
       const el = document.createElement('div');
-      el.className = 'note';
+      el.className = 'note' + (n.endTime ? ' long-note' : '');
       lanes[n.lane].appendChild(el);
       n.el = el;
       n.approachTime = approachTime; // fixed for consistent speed
+      if (n.endTime) n.longHeight = Math.max(42, ((n.endTime - n.time) / approachTime) * (playfield.clientHeight * JUDGE_Y_RATIO));
       activeNotes.push(n);
     }
   }
@@ -1121,7 +1155,15 @@
     const fieldH = playfield.clientHeight;
     const judgeY = fieldH * JUDGE_Y_RATIO;
     for (const n of activeNotes) {
-      if (n.hit || !n.el) continue;
+      if ((n.hit && !n.holding) || !n.el) continue;
+      if (n.holding) {
+        const remainingTail = n.endTime - now;
+        const tailProgress = Math.max(0, Math.min(1.15, 1 - remainingTail / (n.approachTime || 1.2)));
+        const tailY = tailProgress * judgeY;
+        n.el.style.height = n.longHeight + 'px';
+        n.el.style.top = (tailY - n.longHeight) + 'px';
+        continue;
+      }
       const remaining = n.time - now;
       const approach = n.approachTime || 1.2;
       // progress 0 at top (when remaining == approach), 1 at judge line (remaining == 0)
@@ -1129,7 +1171,8 @@
       if (progress < 0) progress = 0;
       if (progress > 1.15) progress = 1.15; // allow slight overshoot for miss visuals
       const y = progress * judgeY;
-      n.el.style.top = (y - 10) + 'px';
+      if (n.endTime) { n.el.style.height = n.longHeight + 'px'; n.el.style.top = (y - n.longHeight) + 'px'; }
+      else n.el.style.top = (y - 10) + 'px';
     }
   }
 
@@ -1151,7 +1194,11 @@
     if (!selectedSong) return;
     if (!selectedSong.secretRetry) lastNormalSong = selectedSong;
     notes = selectedSong.chartFn();
+    // 일정 간격으로 롱노트를 배치합니다. Crazy에서는 더 자주 등장합니다.
+    const longEvery = difficulty === 'crazy' ? 9 : 13;
+    notes.forEach((n, i) => { if (i % longEvery === Math.floor(longEvery/2)) n.endTime = +(n.time + (difficulty === 'crazy' ? 0.95 : 0.72)).toFixed(3); });
     activeNotes = [];
+    heldLanes.clear();
     resetStats();
     isPaused = false;
     pauseOverlay.classList.add('hidden');
@@ -1269,17 +1316,30 @@
     }
     if (best) hitNote(best, best.time - now);
     keys[lane].classList.add('active');
-    setTimeout(() => keys[lane].classList.remove('active'), 90);
+    if (!activeNotes.some(n => n.lane === lane && n.holding)) setTimeout(() => { if (!heldLanes.has(lane)) keys[lane].classList.remove('active'); }, 90);
   }
 
+  function releaseLane(lane) {
+    heldLanes.delete(lane); keys[lane]?.classList.remove('active');
+    const hold = activeNotes.find(n => n.lane === lane && n.holding);
+    if (hold && audio.currentTime + audioOffset < hold.endTime - 0.035) {
+      hold.holding = false; hold.el?.remove(); activeNotes = activeNotes.filter(n => n !== hold);
+      stats.miss++; combo = 0; comboEl.textContent = '0'; showJudgment('miss');
+    }
+  }
   keys.forEach((key, i) => {
-    const h = e => { e.preventDefault(); onInput(i); };
-    key.addEventListener('touchstart', h, { passive: false });
-    key.addEventListener('mousedown', h);
+    key.addEventListener('pointerdown', e => { e.preventDefault(); heldLanes.add(i); onInput(i); });
+    key.addEventListener('pointerup', e => { e.preventDefault(); releaseLane(i); });
+    key.addEventListener('pointercancel', () => releaseLane(i));
+    key.addEventListener('pointerleave', e => { if (e.buttons) releaseLane(i); });
   });
   lanes.forEach((lane, i) => {
-    lane.addEventListener('touchstart', e => { e.preventDefault(); onInput(i); }, { passive: false });
+    lane.addEventListener('pointerdown', e => { e.preventDefault(); heldLanes.add(i); onInput(i); });
+    lane.addEventListener('pointerup', () => releaseLane(i));
+    lane.addEventListener('pointercancel', () => releaseLane(i));
   });
+  window.addEventListener('pointerup', () => { [...heldLanes].forEach(releaseLane); });
+  window.addEventListener('keyup', e => { const lane = keyBinds.indexOf(e.code); if (lane >= 0) releaseLane(lane); });
 
   btnPlay.addEventListener('click', startGame);
   document.getElementById('btn-settings').addEventListener('click', () => {
